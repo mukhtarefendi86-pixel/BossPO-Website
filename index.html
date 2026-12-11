@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5c928">
+  <title>BossPO Web</title>
+  <style>
+    :root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#202020;background:#f6f7f9}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh}
+    .top{height:66px;background:#ffdf55;display:flex;align-items:center;padding:0 max(20px,calc((100vw - 1100px)/2));box-shadow:0 2px 12px #00000012}
+    .brand{font-size:23px;font-weight:900;letter-spacing:-1px}.brand span{color:#fff;text-shadow:0 1px 3px #987500}
+    main{max-width:1100px;margin:38px auto;padding:0 18px;display:grid;grid-template-columns:1.1fr .9fr;gap:28px;align-items:center}
+    .intro h1{font-size:clamp(32px,5vw,52px);line-height:1.08;margin:0 0 16px;letter-spacing:-1.8px}
+    .intro p{font-size:17px;line-height:1.7;color:#656565;max-width:520px}
+    .features{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:25px}
+    .feature{background:white;border:1px solid #ececec;border-radius:14px;padding:14px;font-size:14px;font-weight:650}
+    .panel{background:white;border:1px solid #e8e8e8;border-radius:22px;padding:25px;box-shadow:0 16px 45px #0000000b}
+    .panel h2{margin:0 0 5px;font-size:24px}.muted{color:#777;font-size:13px;line-height:1.5;margin:0 0 20px}
+    label{display:block;font-size:13px;font-weight:650;margin:13px 0 6px}
+    input{width:100%;padding:13px 14px;border:1px solid #ddd;border-radius:11px;font-size:15px;background:#fff}
+    input:focus{outline:2px solid #f4d45d;border-color:#d2ad22}
+    button{border:0;border-radius:11px;padding:13px 16px;font-size:14px;font-weight:750;cursor:pointer}
+    .primary{background:#f2c52c;color:#29220a;width:100%;margin-top:17px}.secondary{background:#f5f5f5;color:#333}
+    .tabs{display:flex;gap:8px;margin-bottom:15px}.tabs button{flex:1;background:#f4f4f4}.tabs button.active{background:#ffedaa}
+    .row{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:14px}
+    .link{color:#725800;text-decoration:underline;background:none;padding:4px}
+    .notice{padding:12px;border-radius:10px;background:#fff8dc;color:#715900;font-size:13px;line-height:1.5;margin:12px 0}
+    .error{background:#fff0f0;color:#a12626}.ok{background:#eef9ee;color:#216b2b}
+    #workspace{display:none;position:fixed;inset:0;background:#f7f7f7}
+    .workspacebar{height:52px;background:#ffdf55;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-weight:800}
+    .workspacebar small{font-weight:500;color:#51451c}
+    #appframe{width:100%;height:calc(100% - 52px);border:0;background:#fff}
+    footer{text-align:center;color:#999;font-size:12px;padding:15px}
+    @media(max-width:800px){main{grid-template-columns:1fr;margin:22px auto}.intro{padding:8px}.intro p{font-size:15px}.features{grid-template-columns:1fr 1fr}.panel{padding:20px}}
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="top"><div class="brand">Boss<span>PO</span></div></header>
+  <main id="authView">
+    <section class="intro">
+      <h1>Kelola usaha lebih mudah bersama BossPO.</h1>
+      <p>Kelola Open PO, pesanan, belanja, COD, pembayaran, dan keuntungan dari browser. Website ini dirancang untuk menggunakan akun dan database BossPO yang sama dengan aplikasi Android setelah integrasi Android diaktifkan.</p>
+      <div class="features">
+        <div class="feature">📦 Open PO & katalog</div>
+        <div class="feature">🛒 Belanja & pembelian</div>
+        <div class="feature">🚚 COD & pembayaran</div>
+        <div class="feature">📊 Keuangan & keuntungan</div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Masuk ke BossPO</h2>
+      <p class="muted">Gunakan email dan kata sandi akun BossPO Anda.</p>
+      <div id="setupNotice" class="notice" style="display:none"></div>
+      <div class="tabs">
+        <button id="loginTab" class="active" type="button">Masuk</button>
+        <button id="signupTab" type="button">Daftar</button>
+      </div>
+      <form id="authForm">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email" placeholder="nama@email.com" required>
+        <label for="password">Kata sandi</label>
+        <input id="password" type="password" autocomplete="current-password" minlength="6" placeholder="Minimal 6 karakter" required>
+        <button id="submitBtn" class="primary" type="submit">Masuk</button>
+      </form>
+      <div class="row">
+        <button id="forgotBtn" class="link" type="button">Lupa kata sandi?</button>
+        <span id="busy" class="muted" style="margin:0"></span>
+      </div>
+      <div id="message" class="notice" style="display:none" role="status"></div>
+      <p class="muted" style="margin:17px 0 0">Data setiap akun dilindungi oleh Row Level Security (RLS) di Supabase.</p>
+    </section>
+  </main>
+  <footer id="footer">BossPO Web • Versi awal integrasi</footer>
+
+  <section id="workspace">
+    <div class="workspacebar">
+      <div>BossPO <small id="syncStatus">Menyiapkan data…</small></div>
+      <button id="logoutBtn" class="secondary" type="button">Keluar</button>
+    </div>
+    <iframe id="appframe" title="Aplikasi BossPO"></iframe>
+  </section>
+
+<script>
+(() => {
+  'use strict';
+
+  // Isi dua nilai ini dari Supabase > Project Settings > API.
+  // Gunakan Project URL dan anon/publishable key saja. JANGAN gunakan service_role key.
+  const SUPABASE_URL = 'https://iesloulmgswiaxjejtye.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_FJWpSKvxa5cnmKZIUwlwHg_kUAJzIiH';
+
+  const DATA_KEYS = [
+    'bosspo_pos',
+    'bosspo_po_photos',
+    'bosspo_orders',
+    'bosspo_belanja_checked',
+    'bosspo_manual_belanja',
+    'bosspo_belanja_status'
+  ];
+  const $ = id => document.getElementById(id);
+  const authView = $('authView');
+  const workspace = $('workspace');
+  const message = $('message');
+  const setupNotice = $('setupNotice');
+  const frame = $('appframe');
+  let supabase = null;
+  let mode = 'login';
+  let currentUser = null;
+  let syncTimer = null;
+  let isApplyingCloud = false;
+  let lastCloudWrite = 0;
+
+  function say(text, kind='') {
+    message.textContent = text;
+    message.className = 'notice' + (kind ? ' '+kind : '');
+    message.style.display = 'block';
+  }
+  function setBusy(on, text='') {
+    $('submitBtn').disabled = on;
+    $('busy').textContent = text;
+  }
+  function configured() {
+    return SUPABASE_URL.startsWith('https://') &&
+      SUPABASE_ANON_KEY.length > 20 &&
+      !SUPABASE_URL.includes('ISI_') &&
+      !SUPABASE_ANON_KEY.includes('ISI_');
+  }
+  function setMode(next) {
+    mode = next;
+    $('loginTab').classList.toggle('active', mode === 'login');
+    $('signupTab').classList.toggle('active', mode === 'signup');
+    $('submitBtn').textContent = mode === 'login' ? 'Masuk' : 'Buat akun';
+    $('password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    message.style.display = 'none';
+  }
+  $('loginTab').addEventListener('click', () => setMode('login'));
+  $('signupTab').addEventListener('click', () => setMode('signup'));
+
+  function readLocal() {
+    const data = {};
+    DATA_KEYS.forEach(key => {
+      try {
+        const raw = localStorage.getItem(key);
+        data[key] = raw === null ? (['bosspo_po_photos','bosspo_belanja_checked','bosspo_belanja_status'].includes(key) ? {} : []) : JSON.parse(raw);
+      } catch {
+        data[key] = [];
+      }
+    });
+    return data;
+  }
+  function hasLocalData(data) {
+    return DATA_KEYS.some(key => {
+      const v = data[key];
+      if (Array.isArray(v)) return v.length > 0;
+      return v && typeof v === 'object' && Object.keys(v).length > 0;
+    });
+  }
+  function applyCloud(data) {
+    isApplyingCloud = true;
+    DATA_KEYS.forEach(key => {
+      const fallback = ['bosspo_po_photos','bosspo_belanja_checked','bosspo_belanja_status'].includes(key) ? {} : [];
+      localStorage.setItem(key, JSON.stringify(data && data[key] !== undefined ? data[key] : fallback));
+    });
+    isApplyingCloud = false;
+  }
+  async function loadCloudBeforeOpening() {
+    const { data, error } = await supabase
+      .from('user_app_data')
+      .select('data, updated_at')
+      .eq('user_id', currentUser.id)
+      .maybeSingle();
+    if (error) throw error;
+
+    const local = readLocal();
+    const localHasData = hasLocalData(local);
+    const remote = data && data.data;
+    const remoteHasData = remote && hasLocalData(remote);
+
+    if (remoteHasData && localHasData) {
+      const useCloud = confirm(
+        'Data BossPO ditemukan di perangkat ini dan di cloud.\\n\\n' +
+        'Pilih OK untuk memakai data cloud (mengganti data lokal browser ini).\\n' +
+        'Pilih Batal untuk mempertahankan data lokal dan mengunggahnya ke cloud.'
+      );
+      if (useCloud) {
+        applyCloud(remote);
+      } else {
+        await saveCloudSnapshot();
+      }
+    } else if (remoteHasData) {
+      applyCloud(remote);
+    } else if (localHasData) {
+      const upload = confirm('Ada data BossPO lokal tetapi belum ada data cloud untuk akun ini. Unggah data lokal ke akun ini?');
+      if (upload) await saveCloudSnapshot();
+    }
+  }
+  async function saveCloudSnapshot() {
+    if (!currentUser || isApplyingCloud) return;
+    const payload = {
+      user_id: currentUser.id,
+      data: readLocal(),
+      updated_at: new Date().toISOString()
+    };
+    const { error } = await supabase
+      .from('user_app_data')
+      .upsert(payload, { onConflict: 'user_id' });
+    if (error) throw error;
+    lastCloudWrite = Date.now();
+    $('syncStatus').textContent = 'Tersinkron • ' + new Date().toLocaleTimeString('id-ID');
+  }
+  function scheduleSync() {
+    if (!currentUser || isApplyingCloud) return;
+    $('syncStatus').textContent = 'Perubahan belum disinkronkan…';
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(async () => {
+      try {
+        await saveCloudSnapshot();
+      } catch (err) {
+        $('syncStatus').textContent = 'Gagal sinkron • periksa koneksi';
+        console.error('BossPO cloud sync:', err);
+      }
+    }, 1800);
+  }
+  async function openWorkspace(user) {
+    currentUser = user;
+    authView.style.display = 'none';
+    $('footer').style.display = 'none';
+    workspace.style.display = 'block';
+    $('syncStatus').textContent = 'Memuat data akun…';
+    try {
+      await loadCloudBeforeOpening();
+      frame.src = './app.html';
+      $('syncStatus').textContent = 'Menghubungkan…';
+    } catch (err) {
+      workspace.style.display = 'none';
+      authView.style.display = 'grid';
+      say('Belum dapat memuat data akun: ' + (err.message || 'Kesalahan database'), 'error');
+      console.error(err);
+    }
+  }
+  $('logoutBtn').addEventListener('click', async () => {
+    if (!confirm('Keluar dari akun BossPO? Pastikan status sinkronisasi sudah selesai.')) return;
+    try {
+      clearTimeout(syncTimer);
+      await supabase.auth.signOut();
+      currentUser = null;
+      frame.src = 'about:blank';
+      workspace.style.display = 'none';
+      authView.style.display = 'grid';
+      $('footer').style.display = 'block';
+      say('Anda sudah keluar dari BossPO.', 'ok');
+    } catch (err) {
+      say('Gagal keluar: ' + err.message, 'error');
+    }
+  });
+
+  $('authForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!supabase) return say('Konfigurasi Supabase belum diisi oleh pengelola website.', 'error');
+    const email = $('email').value.trim();
+    const password = $('password').value;
+    setBusy(true, mode === 'login' ? 'Memeriksa akun…' : 'Membuat akun…');
+    try {
+      if (mode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({ email, password });
+        if (error) throw error;
+        if (data.session) await openWorkspace(data.user);
+        else say('Pendaftaran berhasil. Periksa email untuk konfirmasi, lalu masuk.', 'ok');
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        await openWorkspace(data.user);
+      }
+    } catch (err) {
+      say(err.message || 'Terjadi kesalahan saat autentikasi.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  });
+  $('forgotBtn').addEventListener('click', async () => {
+    if (!supabase) return say('Konfigurasi Supabase belum diisi.', 'error');
+    const email = $('email').value.trim();
+    if (!email) return say('Isi email terlebih dahulu, lalu tekan Lupa kata sandi.', 'error');
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: location.origin + location.pathname
+      });
+      if (error) throw error;
+      say('Tautan pemulihan kata sandi dikirim jika email terdaftar.', 'ok');
+    } catch (err) {
+      say(err.message, 'error');
+    }
+  });
+
+  window.addEventListener('storage', event => {
+    if (DATA_KEYS.includes(event.key)) scheduleSync();
+  });
+  window.addEventListener('beforeunload', () => {
+    if (currentUser && Date.now() - lastCloudWrite > 2500) {
+      // Sinkronisasi berjalan otomatis saat perubahan; hindari menulis data secara asinkron saat halaman ditutup.
+    }
+  });
+
+  if (!configured() || !window.supabase) {
+    setupNotice.style.display = 'block';
+    setupNotice.textContent = 'Website ini sudah disiapkan, tetapi perlu Project URL dan anon/publishable key Supabase sebelum login dapat digunakan. Lihat PANDUAN_SETUP_BOSSPO.txt. Jangan pernah memasukkan service_role key.';
+    $('submitBtn').disabled = true;
+  } else {
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) return say(error.message, 'error');
+      if (data.session) openWorkspace(data.session.user);
+    });
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        currentUser = null;
+        workspace.style.display = 'none';
+        authView.style.display = 'grid';
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

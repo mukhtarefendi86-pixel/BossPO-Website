@@ -1,0 +1,60 @@
+PANDUAN SETUP WEBSITE BOSSPO — KONFIGURASI SUPABASE
+===========================================
+
+ISI PAKET
+- index.html : halaman masuk/daftar dan penghubung Supabase.
+- app.html   : salinan aplikasi BossPo Android v1.1.21, dipakai sebagai tampilan kerja website.
+- Data aplikasi yang disinkronkan: bosspo_pos, bosspo_po_photos, bosspo_orders,
+  bosspo_belanja_checked, bosspo_manual_belanja, bosspo_belanja_status.
+
+PENTING
+1. Paket ini adalah fondasi integrasi awal, belum merupakan sinkronisasi Android aktif.
+   Android asli masih memakai localStorage. Android harus diperbarui pada tahap berikutnya
+   agar membaca/menulis ke Supabase juga.
+2. Tabel public.user_app_data harus sudah ada dengan user_id UUID sebagai primary key,
+   data JSONB, created_at dan updated_at.
+3. RLS harus aktif. Kebijakan SELECT harus memakai auth.uid() = user_id.
+   Kebijakan INSERT harus WITH CHECK (auth.uid() = user_id).
+   Kebijakan UPDATE harus USING (auth.uid() = user_id) dan
+   WITH CHECK (auth.uid() = user_id).
+4. Authenticated harus mendapat grant SELECT, INSERT, UPDATE pada tabel tersebut.
+5. Website menggunakan Supabase Auth email/password. Konfirmasi email dapat diatur
+   dari Authentication > Providers / Email di Supabase.
+6. Website menggunakan Supabase JS v2 dari jsDelivr CDN, jadi browser perlu internet.
+
+KONFIGURASI
+Buka website/index.html dengan editor teks.
+Cari:
+  const SUPABASE_URL = 'ISI_PROJECT_URL_SUPABASE';
+  const SUPABASE_ANON_KEY = 'ISI_ANON_ATAU_PUBLISHABLE_KEY';
+
+Konfigurasi dalam paket ini SUDAH diisi menggunakan Project URL dan Publishable Key yang diberikan pemilik BossPO. Tidak perlu mengganti kedua nilai tersebut kecuali membuat project Supabase baru.
+
+JANGAN PERNAH menggunakan atau membagikan service_role / secret key di browser.
+Jangan kirim password database, token, atau kunci rahasia ke chat.
+
+CARA MENJALANKAN
+- Untuk uji lokal, gunakan server web lokal (bukan membuka file index.html langsung).
+- Untuk hosting, unggah isi folder website ke hosting static seperti Netlify atau layanan
+  hosting statis lain. Folder website adalah publish directory.
+- Pastikan URL website ditambahkan ke Authentication > URL Configuration > Site URL
+  dan Redirect URLs di Supabase.
+
+CARA KERJA SINKRONISASI SAAT INI
+- Setelah login, website membaca row milik user pada public.user_app_data.
+- Jika row cloud ada dan browser lokal kosong, data cloud dipulihkan ke localStorage.
+- Jika cloud dan lokal sama-sama berisi data, pengguna diminta memilih sumber data.
+- Perubahan pada enam key data utama dipantau melalui event storage dan diunggah
+  setelah jeda singkat (debounce).
+- Semua data berada dalam JSONB per user_id. Kebijakan RLS membatasi akses.
+
+BATASAN DAN PEKERJAAN BERIKUTNYA
+- Android v1.1.21 belum memiliki klien Supabase. Karena itu, website dan Android
+  BELUM otomatis berbagi data sampai integrasi Android dikerjakan dan diuji.
+- Sinkronisasi browser awal ini memakai snapshot JSON satu baris per akun. Jika beberapa
+  perangkat mengubah data bersamaan, diperlukan strategi konflik/versi dan pengujian.
+- Foto katalog disimpan sebagai base64 pada key bosspo_po_photos. Untuk pemakaian produksi
+  multi-perangkat, tahap berikutnya sebaiknya memindahkan foto ke Supabase Storage
+  dan menyimpan URL/path-nya pada JSON.
+- Sebelum produksi, uji pendaftaran, login, pemulihan kata sandi, RLS, unggah/pulih data,
+  logout, dan dua perangkat. Jangan memasukkan data transaksi nyata sebelum pengujian selesai.
